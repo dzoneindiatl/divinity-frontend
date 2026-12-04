@@ -34,11 +34,20 @@ class AuthenticatedSessionController extends Controller
         DB::table('cart')->where('browser_id', $browserId)->update(['user_id' => Auth::id(), 'browser_id' => null]);
 
         $previousUrl = $request->previousUrl;
-        if($previousUrl){
-            return redirect()->to($previousUrl)->with('success', 'You are logged in succesfully.');
-        } else {
-            return redirect()->intended(route('dashboard', absolute: false)); 
+        if (is_string($previousUrl) && $previousUrl !== '') {
+            $previousHost = parse_url($previousUrl, PHP_URL_HOST);
+            $previousScheme = parse_url($previousUrl, PHP_URL_SCHEME) ?? $request->getScheme();
+            $isLocalPath = str_starts_with($previousUrl, '/') && ! str_starts_with($previousUrl, '//');
+            $isSameHost = $previousHost
+                && in_array(strtolower($previousScheme), ['http', 'https'], true)
+                && strcasecmp($previousHost, $request->getHost()) === 0;
+
+            if ($isLocalPath || $isSameHost) {
+                return redirect()->to($previousUrl)->with('success', 'You are logged in succesfully.');
+            }
         }
+
+        return redirect()->intended(route('dashboard', absolute: false));
         // return redirect()->back()->with('success', 'You are logged in succesfully.');
     }
 

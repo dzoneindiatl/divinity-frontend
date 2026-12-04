@@ -18,10 +18,7 @@
 	<div class="container">
         <form method="POST" action="{{ route('login') }}">
             @csrf
-            <input type="hidden" name="previousUrl" value="<?php if (isset($_SERVER['HTTP_REFERER'])) {
-                $previous_url = $_SERVER['HTTP_REFERER'];
-                echo htmlspecialchars($previous_url, ENT_QUOTES, 'UTF-8');
-            } ?>">
+            <input type="hidden" name="previousUrl" value="{{ request('previousUrl', request()->headers->get('referer')) }}">
             <div class="login-box">                
                 <div class="white-box">
                     <div class="login_logo_img">
@@ -51,6 +48,7 @@
                     </div>
                     <div class="login_bottom_txt">
                         <p>Don’t have an account? <a href="{{route('register')}}" class="forgot-password">Register</a></p>
+                        <p><a href="{{ route('checkout.index') }}" class="forgot-password">Continue as a guest</a></p>
                     </div>
                 </div>
             </div>

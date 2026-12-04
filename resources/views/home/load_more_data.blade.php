@@ -4,13 +4,25 @@
             <div class="collec_img_top">
                 <a href="{{ env('WEBSITE_URL') .'product/'. productSlug($product->name) . '.html/' . productSlug($product->sku) }}">
                     <img src="image/collection1.jpg" alt="img"></a>
-                <button class="btn_heart"><img src="" alt="img"></button>
+                <button type="button"
+                    class="btn_heart data-product-{{ $product->id }} {{ in_array($product->id, $isWishlisteddata) ? 'active' : '' }}"
+                    data-product-id="{{ $product->id }}"
+                    aria-label="Toggle wishlist for {{ $product->name }}"
+                    aria-pressed="{{ in_array($product->id, $isWishlisteddata) ? 'true' : 'false' }}">
+                    <img src="{{ asset('assets/front/image/heartsmall.svg') }}" alt="">
+                </button>
                 <div class="collection_best_seller"><a href="javascript:void(0);">Best Seller</a></div>
             </div>
             <div class="collec_txt_bottom">
                 <div class="collec_img_top">
                     <a href="product-detail.html"><img class="img_coll" src="image/collection1.jpg" alt="img"></a>
-                    <button class="btn_heart"><img src="" alt="img"></button>
+                    <button type="button"
+                        class="btn_heart data-product-{{ $product->id }} {{ in_array($product->id, $isWishlisteddata) ? 'active' : '' }}"
+                        data-product-id="{{ $product->id }}"
+                        aria-label="Toggle wishlist for {{ $product->name }}"
+                        aria-pressed="{{ in_array($product->id, $isWishlisteddata) ? 'true' : 'false' }}">
+                        <img src="{{ asset('assets/front/image/heartsmall.svg') }}" alt="">
+                    </button>
                 </div>
                 <div class="collec_action">
                     <button class="btn_add_to_cart">Add To Cart</button>

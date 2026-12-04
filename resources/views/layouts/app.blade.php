@@ -20,32 +20,19 @@
   <link rel="stylesheet" type="text/css" href="{{ asset('assets/front/css/responsive.css') }}">
   <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@300" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5/dist/photoswipe.css"/>
-  <script type="text/javascript"> 
-  var isLoggedIn = parseInt("0");
-  var loginUrl = "{{ url('') }}/login"; 
-  var addToWish = "{{ url('') }}/wishlist/add-remove"; 
-  var wishlistUrl = "{{ url('') }}/wishlist"; 
-  var addToCart = "{{ url('') }}/add-to-cart"; 
-  const getCartItem = "{{ url('') }}/get-cart-items"; 
-  var newsletterSubscribe = "{{ url('') }}/newsletter/subscribe"; 
-  var checkoutUrl = "{{ url('') }}/checkout"; 
-  var applyCouponURL = "{{ url('') }}/apply-coupons"; 
-  var currencySymbol = '₹'; 
+  <script type="text/javascript">
+  var isLoggedIn = @json(Auth::check());
+  var loginUrl = @json(route('login'));
+  var addToWish = @json(route('addwish'));
+  var wishlistUrl = @json(route('user.wishlist'));
+  var addToCart = @json(route('user.addToCart'));
+  var getCartItem = @json(route('user.get-cart-items'));
+  var newsletterSubscribe = @json(route('newsletter.subscribe'));
+  var checkoutUrl = @json(route('checkout.index'));
+  var applyCouponURL = @json(route('apply.coupon'));
+  var currencySymbol = '₹';
   </script>
 </head>
-
-    <script type="text/javascript">
-        var isLoggedIn = parseInt("{{ Auth::check() ? 1 : 0 }}");
-        var loginUrl =  "{{ route('login') }}"; 
-        var addToWish = "{{ route('addwish') }}";
-        var wishlistUrl = "{{ route('user.wishlist') }}";
-        var addToCart = "{{ route('user.addToCart') }}";
-        const getCartItem = "{{ route('user.get-cart-items') }}";
-        var newsletterSubscribe = "{{ route('newsletter.subscribe') }}";
-        var checkoutUrl = "{{ route('checkout.index') }}";
-        var applyCouponURL =  "{{ route('apply.coupon') }}";
-        var currencySymbol = '₹'
-    </script>
 
 <body>
 
@@ -71,7 +58,7 @@
 <script src="{{ asset('assets/front/js/toastr.min.js') }}"></script>
 <script src="{{ asset('assets/front/js/custom.js') }}"></script>
 <script src="{{ asset('assets/front/js/checkouts.js') }}?v={{ filemtime(public_path('assets/front/js/checkouts.js')) }}"></script>
-<script src="{{ asset('assets/front/js/wishlist.js') }}"></script>
+<script src="{{ asset('assets/front/js/wishlist.js') }}?v={{ filemtime(public_path('assets/front/js/wishlist.js')) }}"></script>
 
 @stack('scripts')
 

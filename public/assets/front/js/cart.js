@@ -187,6 +187,9 @@ async function priceCalculation() {
     });
 
     localStorage.setItem('cartItems', JSON.stringify(cartItems));   
+    if (typeof window.renderCheckoutCart === 'function') {
+        window.renderCheckoutCart();
+    }
     displayCartItems(true);
 
     const totalQuantity = cartItems.reduce((sum, item) => {

@@ -27,6 +27,9 @@ use App\Models\CouponUse;
 use App\Models\InvoiceSetting;
 use App\Models\WalletHistory;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Session, Auth, Config, DB;
 use App\Service\PayPalService;
 // use App\Notifications\orderSuccessEmail;
@@ -298,6 +301,80 @@ class CheckoutController extends Controller
         }        
     }
 
+    private function createOrUpdateGuestCustomer(array $guestData): User
+    {
+        $email = Str::lower(trim($guestData['email']));
+        $name = trim($guestData['name']);
+        $customerRoleId = config('constant.ROLE_ID.CUSTOMER_ROLE_ID');
+
+        return DB::transaction(function () use ($email, $name, $guestData, $customerRoleId) {
+            $user = User::whereRaw('LOWER(email) = ?', [$email])
+                ->lockForUpdate()
+                ->first();
+
+            if ($user) {
+                if (
+                    (int) $user->user_role_id !== (int) $customerRoleId
+                    || ! $user->is_guest_account
+                    || $user->is_active
+                ) {
+                    throw ValidationException::withMessages([
+                        'guest.email' => 'This email is already registered. Please log in or use another email address.',
+                    ]);
+                }
+
+                $user->name = $name;
+                $user->phone_number = $guestData['phone_number'];
+                $user->save();
+
+                return $user;
+            }
+
+            $baseSlug = Str::slug(Str::lower($name)) ?: 'guest-customer';
+            $slug = $baseSlug;
+            $suffix = 1;
+            while (User::where('slug', $slug)->exists()) {
+                $slug = $baseSlug . '-' . $suffix++;
+            }
+
+            $user = new User();
+            $user->user_role_id = $customerRoleId;
+            $user->slug = $slug;
+            $user->name = $name;
+            $user->email = $email;
+            $user->phone_number = $guestData['phone_number'];
+            $user->password = Hash::make(Str::random(64));
+            $user->email_verified_at = null;
+            $user->wallet_avl_balance = 0;
+            $user->is_verified = 0;
+            $user->is_active = 0;
+            $user->is_approved = 1;
+            $user->is_guest_account = true;
+            $user->save();
+
+            return $user;
+        });
+    }
+
+    private function createGuestOrderAddress(User $user, string $type, array $addressData): UserAddress
+    {
+        return UserAddress::create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'name' => $addressData['name'],
+            'email' => $addressData['email'],
+            'phone_number' => $addressData['phone_number'],
+            'alternate_number' => $addressData['phone_number'],
+            'country_id' => $addressData['country_id'],
+            'state_id' => $addressData['state_id'],
+            'city_id' => $addressData['city_id'],
+            'postal_code' => $addressData['postal_code'],
+            'address' => $addressData['address'],
+            'address_type' => $addressData['address_type'],
+            'landmark' => $addressData['landmark'] ?? null,
+        ]);
+    }
+
     public function getuserWallet($userId)
     {
         $userwallet = 0;
@@ -318,6 +395,59 @@ class CheckoutController extends Controller
             'cartItems.*.selectedVariants' => ['nullable', 'array'],
             'payment_mode' => ['required', 'string'],
         ]);
+
+        if (! Auth::check()) {
+            $request->validate([
+                'guest' => ['required', 'array'],
+                'guest.name' => ['required', 'string', 'max:255'],
+                'guest.email' => ['required', 'email', 'max:255'],
+                'guest.phone_number' => ['required', 'string', 'max:30'],
+                'guest.shipping_address' => ['required', 'array'],
+                'guest.shipping_address.name' => ['required', 'string', 'max:255'],
+                'guest.shipping_address.email' => ['required', 'email', 'max:255'],
+                'guest.shipping_address.phone_number' => ['required', 'string', 'max:30'],
+                'guest.shipping_address.country_id' => ['required', 'integer', 'exists:countries,id'],
+                'guest.shipping_address.state_id' => ['required', 'integer', 'exists:states,id'],
+                'guest.shipping_address.city_id' => ['required', 'integer', 'exists:cities,id'],
+                'guest.shipping_address.postal_code' => ['required', 'string', 'max:30'],
+                'guest.shipping_address.address' => ['required', 'string', 'max:2000'],
+                'guest.shipping_address.address_type' => ['required', 'in:1,2,3'],
+                'guest.shipping_address.landmark' => ['nullable', 'string', 'max:255'],
+                'guest.billing_address' => ['required', 'array'],
+                'guest.billing_address.name' => ['required', 'string', 'max:255'],
+                'guest.billing_address.email' => ['required', 'email', 'max:255'],
+                'guest.billing_address.phone_number' => ['required', 'string', 'max:30'],
+                'guest.billing_address.country_id' => ['required', 'integer', 'exists:countries,id'],
+                'guest.billing_address.state_id' => ['required', 'integer', 'exists:states,id'],
+                'guest.billing_address.city_id' => ['required', 'integer', 'exists:cities,id'],
+                'guest.billing_address.postal_code' => ['required', 'string', 'max:30'],
+                'guest.billing_address.address' => ['required', 'string', 'max:2000'],
+                'guest.billing_address.address_type' => ['required', 'in:1,2,3'],
+                'guest.billing_address.landmark' => ['nullable', 'string', 'max:255'],
+            ]);
+
+            if (in_array($request->payment_mode, ['wallet', 'user_wallet', 'razorpay_with_wallet', 'paypal_with_wallet', 'cod_with_wallet'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Wallet payment is available only to signed-in customers.',
+                ], 422);
+            }
+
+            if (
+                Str::lower(trim($request->input('guest.email'))) !==
+                Str::lower(trim($request->input('guest.shipping_address.email')))
+            ) {
+                throw ValidationException::withMessages([
+                    'guest.email' => 'Use the shipping contact email for the guest order.',
+                ]);
+            }
+
+            if ($request->filled('shipping_id') || $request->filled('billing_id')) {
+                throw ValidationException::withMessages([
+                    'shipping_id' => 'Guest checkout must provide shipping details directly.',
+                ]);
+            }
+        }
 
         $currency = getUserCurrency('currency');
         $wallet_amount = (float) auth()?->user()?->wallet_avl_balance ?? 0;
@@ -516,6 +646,19 @@ class CheckoutController extends Controller
             $responseError['message'] = $validation_error;
             return response()->json($responseError);
         }
+
+        if (! Auth::check()) {
+            $guestData = $request->input('guest');
+            $guestData['email'] = Str::lower(trim($guestData['email']));
+            $guestUser = $this->createOrUpdateGuestCustomer($guestData);
+
+            session()->put('guest_order_user_id', $guestUser->id);
+            session()->put('guest_checkout_addresses', [
+                'shipping' => $guestData['shipping_address'],
+                'billing' => $guestData['billing_address'],
+            ]);
+        }
+
         // Backend Order validation 
 
         // $subTotalAmountInINR = 500;
@@ -961,9 +1104,15 @@ class CheckoutController extends Controller
         //   try {
 
         $debitFromWallet = 0;
-        $user_id =  Auth::user()->id;
-        $customerName = Auth::user()->name ?? 'Customer';
-        $customerEmail = Auth::user()->email ?? 'Customer';
+        $orderUser = Auth::user();
+        if (! $orderUser) {
+            $orderUser = User::find(session('guest_order_user_id'));
+        }
+        abort_unless($orderUser, 401, 'Customer details are missing. Please restart checkout.');
+
+        $user_id = $orderUser->id;
+        $customerName = $orderUser->name ?? 'Customer';
+        $customerEmail = $orderUser->email ?? 'Customer';
 
         $shipping_id = $billing_id = null;
         $shippingItems = [];
@@ -973,11 +1122,27 @@ class CheckoutController extends Controller
         if (isset($billingId)) {
             $billing_id = $billingId;
             $billAddress = UserAddress::getShippingAddress('billing', $billing_id);
+        } elseif (! Auth::check() && session()->has('guest_checkout_addresses.billing')) {
+            $billingAddress = $this->createGuestOrderAddress(
+                $orderUser,
+                'billing',
+                session('guest_checkout_addresses.billing')
+            );
+            $billing_id = $billingAddress->id;
+            $billAddress = UserAddress::getShippingAddress('billing', $billing_id);
         }
 
         $shipAddress = '';
         if (isset($shippingId)) {
             $shipping_id = $shippingId;
+            $shipAddress = UserAddress::getShippingAddress('shipping', $shipping_id);
+        } elseif (! Auth::check() && session()->has('guest_checkout_addresses.shipping')) {
+            $shippingAddress = $this->createGuestOrderAddress(
+                $orderUser,
+                'shipping',
+                session('guest_checkout_addresses.shipping')
+            );
+            $shipping_id = $shippingAddress->id;
             $shipAddress = UserAddress::getShippingAddress('shipping', $shipping_id);
         }
 
@@ -1038,7 +1203,7 @@ class CheckoutController extends Controller
 
 
         $order->save();
-          $this->mailService->orderAccepted($order,$checkout_data); 
+        $this->mailService->orderAccepted($order, $checkout_data, $orderUser);
         $order_id = $order->id;
         if (!empty($coupon)) {
             CouponUse::create([
@@ -1210,6 +1375,13 @@ class CheckoutController extends Controller
         $orderNotifications->save();
 
         Cart::where('user_id', $user_id)->delete();
+        $browserId = request()->cookie('browser_id');
+        if (! Auth::check() && $browserId) {
+            Cart::whereNull('user_id')
+                ->where('browser_id', $browserId)
+                ->delete();
+        }
+        session()->forget(['guest_order_user_id', 'guest_checkout_addresses']);
 
         //Generating Invoice
         //$invoicePath = $this->generateInvoiceAmit($checkout_data, $order_id);

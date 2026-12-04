@@ -1,5 +1,8 @@
 @extends('layouts.app')
 @section('content')
+@php
+   $isGuestCheckout = ! auth()->check();
+@endphp
 <style>
    .checkout_main_tabs_steps{
    display: flex;
@@ -74,6 +77,11 @@
 </div>
 <div class="checkout_main">
 <div class="container">
+   @if($isGuestCheckout)
+      <p class="checkout-guest-notice">
+         Checking out as a guest. <a href="{{ route('login') }}">Log in</a> to use your saved addresses and wallet.
+      </p>
+   @endif
    <!-- ================= STEPS ================= -->
    <div class="checkout_main_tabs">
       <div class="checkout_main_tabs_steps">
@@ -121,9 +129,9 @@
                   <h5 class="checkout_information_title">Add / Edit Shipping Address</h5>
                   <form class="shipping_add_option">
                      <input type="hidden" name="shipping_id" value="">
-                     <div class="int_group"><input type="text" name="shipping_name" placeholder="Name *" class="form-control"></div>
-                     <div class="int_group"><input type="email" name="shipping_email" placeholder="Email" class="form-control"></div>
-                     <div class="int_group"><input type="text" name="shipping_phone_number" placeholder="Phone *" class="form-control"></div>
+                     <div class="int_group"><input type="text" name="shipping_name" placeholder="Name *" class="form-control" value="{{ auth()->user()?->name ?? '' }}" @if($isGuestCheckout) required @endif></div>
+                     <div class="int_group"><input type="email" name="shipping_email" placeholder="Email *" class="form-control" value="{{ auth()->user()?->email ?? '' }}" @if($isGuestCheckout) required @endif></div>
+                     <div class="int_group"><input type="text" name="shipping_phone_number" placeholder="Phone *" class="form-control" value="{{ auth()->user()?->phone_number ?? '' }}" @if($isGuestCheckout) required @endif></div>
                      <div class="ship_col-two">
                         <div class="int_group">
                            <select class="form-control" id="shipping_country" name="shipping_country_id">
@@ -173,9 +181,9 @@
                   <h5 class="checkout_information_title">Add / Edit Billing Address</h5>
                   <form class="billing_add_option">
                      <input type="hidden" name="billing_id" value="">
-                     <div class="int_group"><input type="text" name="billing_name" placeholder="Name *" class="form-control"></div>
-                     <div class="int_group"><input type="email" name="billing_email" placeholder="Email" class="form-control"></div>
-                     <div class="int_group"><input type="text" name="billing_phone_number" placeholder="Phone *" class="form-control"></div>
+                     <div class="int_group"><input type="text" name="billing_name" placeholder="Name *" class="form-control" @if($isGuestCheckout) required @endif></div>
+                     <div class="int_group"><input type="email" name="billing_email" placeholder="Email *" class="form-control" @if($isGuestCheckout) required @endif></div>
+                     <div class="int_group"><input type="text" name="billing_phone_number" placeholder="Phone *" class="form-control" @if($isGuestCheckout) required @endif></div>
                      <div class="ship_col-two">
                         <div class="int_group">
                            <select class="form-control" id="billing_country" name="billing_country_id">
@@ -222,6 +230,7 @@
                <h5 class="checkout_information_title">Payment method</h5>
                <div class="txt_safe_secure">We use the highest encryption standards to ensure all payments are safe and secure.</div>
 			   <!-- Wallet -->
+				@auth
 				<div class="checkout_payment_option_radio2 radio_margin">
 					<!-- <input type="checkbox" id="wallet" name="razorpay_with_wallet"> -->
                 <input type="checkbox" id="wallet" name="wallet" value="wallet">
@@ -232,6 +241,7 @@
 						</div>
 					</label>
 				</div>
+               @endauth
                <div class="checkout_payment_option_radio2 radio_margin">
                   <input type="radio" id="card_pay" name="payment" value="razor_pay">
                   <label for="card_pay">  
@@ -276,7 +286,8 @@
                <h5 class="checkout_information_title">Review</h5>
                <div class="checkout_tabs_content_inner_right">
 					<div class="mini_cart_checkout_right">
-					<h5 class="mini_cart_checkout_right_title">Your shopping bag ({{ count($cartItems) }} item)</h5>
+					<h5 class="mini_cart_checkout_right_title" id="checkout-cart-title">Your shopping bag ({{ count($cartItems) }} item)</h5>
+                    <div id="checkout-cart-container">
 					@if(count($cartItems) > 0)
 						@foreach($cartItems as $item)
 							@php
@@ -323,6 +334,7 @@
 							</div>
 						@endforeach
 					@endif	
+                    </div>
 					</div>
 					<div class="checkout_mini_cart_item">
 					<div class="checkout_mini_cart_item_sec">
@@ -419,6 +431,7 @@
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
 <script>
+   var IS_GUEST_CHECKOUT = @json($isGuestCheckout);
    var USERNAME = "{{ Auth::user() ? Auth::user()->name : '' }}";
    var USEREMAIL = "{{ Auth::user() ? Auth::user()->email : '' }}";
    var USERPHONE =
@@ -427,7 +440,7 @@
 <script>
 	const COD_LIMIT = 5000;
 
-	let walletBalance = {{ auth()->user()->wallet_avl_balance ?? 0 }};
+	let walletBalance = {{ auth()->user()?->wallet_avl_balance ?? 0 }};
 
 	function getPayableAmount(){
 		let txt = $('.finalAmount').first().text();
@@ -521,6 +534,9 @@
    	let selectedShipping = $('input[name="shipping_select"]:checked').val();
    	if(!selectedShipping){
    		valid &= checkField('input[name="shipping_name"]');
+		if(IS_GUEST_CHECKOUT){
+			valid &= checkField('input[name="shipping_email"]');
+		}
    		valid &= checkField('input[name="shipping_phone_number"]');
    		valid &= checkSelect('#shipping_country');
    		valid &= checkSelect('#shipping_state');
@@ -532,6 +548,9 @@
    
    	if(!$('#same_as_shipping').is(':checked')){
    		valid &= checkField('input[name="billing_name"]');
+		if(IS_GUEST_CHECKOUT){
+			valid &= checkField('input[name="billing_email"]');
+		}
    		valid &= checkField('input[name="billing_phone_number"]');
    		valid &= checkSelect('#billing_country');
    		valid &= checkSelect('#billing_state');
@@ -542,6 +561,11 @@
    	}
    
    	if(valid){
+
+		if(IS_GUEST_CHECKOUT){
+			processBilling();
+			return;
+		}
 
 		let selectedShipping = $('input[name="shipping_select"]:checked').val();
 		// If user typed new shipping address
@@ -557,7 +581,7 @@
 
 	function processBilling(){
 
-		if(!$('#same_as_shipping').is(':checked')){
+		if(!$('#same_as_shipping').is(':checked') && !IS_GUEST_CHECKOUT){
 			saveBillingAddress(function(){
 				currentStep++;
 				showStep(currentStep);
@@ -671,7 +695,9 @@
 	$('#review_shipping').text(shippingText);
 	$('#review_billing').text(billingText);
 	$('#review_payment').text(pay + wallet);
-	$('#review_email').text("{{ auth()->user()->email ?? '' }}");
+	$('#review_email').text(IS_GUEST_CHECKOUT
+		? $('[name="shipping_email"]').val()
+		: "{{ auth()->user()?->email ?? '' }}");
 
 	}
 

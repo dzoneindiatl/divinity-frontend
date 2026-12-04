@@ -167,7 +167,14 @@ class OrderController extends Controller
     {
         $order = Order::where('id', decrypt($orderNumber))->firstOrFail();
         $walletamount = WalletHistory::where('transaction_id', $order->order_number)->first();
-        return view('products.order-success', compact('order', 'walletamount'));
+        $shippingSnapshot = json_decode($order->shipping_address ?? '[]', true) ?: [];
+        $billingSnapshot = json_decode($order->billing_address ?? '[]', true) ?: [];
+        $orderCustomerName = $shippingSnapshot['shipping_customer_name']
+            ?? $billingSnapshot['billing_customer_name']
+            ?? $order->user?->name
+            ?? 'there';
+
+        return view('products.order-success', compact('order', 'walletamount', 'orderCustomerName'));
     }
 
 

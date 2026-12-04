@@ -47,6 +47,13 @@ Route::get('/dashboard', function () {
 
 Route::get('/view-cart', [CartController::class, 'viewCart'])->name('product.viewBag');
 
+Route::get('/order-success/{order_id}', [OrderController::class, 'orderSuccess'])->name('order.success');
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::post('/front/place-order', [CheckoutController::class, 'placeOrder']);
+Route::any('/front/checkout-callback', [CheckoutController::class, 'checkout_callback'])->name('product.checkout.callback');
+Route::get('/front/payment-success', [CheckoutController::class, 'paymentSuccess'])->name('checkout.payment-success');
+Route::get('/front/payment-cancel', [CheckoutController::class, 'paymentCancel'])->name('checkout.payment-cancel');
+
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -67,16 +74,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/wallethistory', [DashboardController::class, 'wallethistory'])->name('user.wallethistory');
     Route::get('/referalhistory', [DashboardController::class, 'referalhistory'])->name('user.referalhistory');
     Route::get('/orders', [DashboardController::class, 'orders'])->name('user.orders');
-    Route::get('/order-success/{order_id}', [OrderController::class, 'orderSuccess'])->name('order.success');
-    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
     Route::get('/get-pincode', [CheckoutController::class, 'getPinCodeInfo'])->name('user.get_pincode_info');
     Route::any('/save-user-address', [CheckoutController::class, 'saveAddress'])->name('user.save_address');
     
     Route::post('/save-shipping-address', [CheckoutController::class,'saveShipping']);
     Route::post('/save-billing-address', [CheckoutController::class,'saveBilling']);
-    Route::post('/front/place-order', [CheckoutController::class,'placeOrder']);
-    Route::any('/front/checkout-callback', [CheckoutController::class, 'checkout_callback'])->name('product.checkout.callback');
-
     Route::get('/paypal-failed', [App\Http\Controllers\Front\PaymentController::class, 'paypalFailed'])->name('user.paypalFailed');
     Route::get('/paypal-success', [App\Http\Controllers\Front\PaymentController::class, 'paypalSuccess'])->name('user.paypalSuccess');
 });

@@ -15,7 +15,6 @@
             <div class="breadcrumb_inner">
                 <ul>
                     <li class="first"><a href="{{ route('home.index') }}" title="Home">HOME</a></li>
-                    <li><a href="javascript:void(0);" title="Jewellery">Product</a></li>
                     @if(!empty($product->mainCategory->name))
                     <li><a href="/category/{{ $product->mainCategory->slug }}">{{ $product->mainCategory->name ?? '' }}</a>
                     </li>
@@ -168,7 +167,12 @@
                                 <span class="rating_val">(100)</span>
                             </div>
                             
-                            <button class="btn_add_cart">
+                            <button
+                                type="button"
+                                class="btn_add_cart btn_heart data-product-{{ $product->id }} {{ in_array($product->id, $isWishlisteddata) ? 'active' : '' }}"
+                                data-product-id="{{ $product->id }}"
+                                aria-label="Toggle wishlist for {{ $product->name }}"
+                                aria-pressed="{{ in_array($product->id, $isWishlisteddata) ? 'true' : 'false' }}">
                                 <span class="material-symbols-outlined"> favorite</span>
                             </button>
                         </div>

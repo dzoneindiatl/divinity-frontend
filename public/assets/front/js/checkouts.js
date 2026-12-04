@@ -301,7 +301,7 @@ $('#payNowBtn').on('click', function() {
         console.log(' selectedShipping : ', selectedShipping);
         console.log(' selectedBilling : ', selectedBilling);
 
-        if (!isSameAsBillingChecked && selectedShipping === null) {
+        if (!window.IS_GUEST_CHECKOUT && !isSameAsBillingChecked && selectedShipping === null) {
 
             isValid = false;
 
@@ -401,6 +401,40 @@ $('#payNowBtn').on('click', function() {
             shipping_id:shipping_id,
             shippingcharge: 0
         };
+        if (window.IS_GUEST_CHECKOUT) {
+            const shippingAddress = {
+                name: $('[name="shipping_name"]').val().trim(),
+                email: $('[name="shipping_email"]').val().trim(),
+                phone_number: $('[name="shipping_phone_number"]').val().trim(),
+                country_id: $('#shipping_country').val(),
+                state_id: $('#shipping_state').val(),
+                city_id: $('#shipping_city').val(),
+                postal_code: $('[name="shipping_postal_code"]').val().trim(),
+                address: $('[name="shipping_address"]').val().trim(),
+                address_type: $('[name="shipping_address_type"]').val(),
+                landmark: $('[name="shipping_landmark"]').val().trim()
+            };
+            const billingAddress = isSameAsBillingChecked ? shippingAddress : {
+                name: $('[name="billing_name"]').val().trim(),
+                email: $('[name="billing_email"]').val().trim(),
+                phone_number: $('[name="billing_phone_number"]').val().trim(),
+                country_id: $('#billing_country').val(),
+                state_id: $('#billing_state').val(),
+                city_id: $('#billing_city').val(),
+                postal_code: $('[name="billing_postal_code"]').val().trim(),
+                address: $('[name="billing_address"]').val().trim(),
+                address_type: $('[name="billing_address_type"]').val(),
+                landmark: $('[name="billing_landmark"]').val().trim()
+            };
+
+            postData.guest = {
+                name: shippingAddress.name,
+                email: shippingAddress.email,
+                phone_number: shippingAddress.phone_number,
+                shipping_address: shippingAddress,
+                billing_address: billingAddress
+            };
+        }
         postOrderData = postData;
 
         var url = window.location.origin + "/front/place-order";
@@ -431,9 +465,9 @@ $('#payNowBtn').on('click', function() {
                                 "order_id": resp.data.id,
                                 "callback_url": window.location.origin+"/front/checkout-callback",
                                 "prefill": {
-                                    "name": USERNAME,
-                                    "email": USEREMAIL,
-                                    "contact": USERPHONE
+                                    "name": postData.guest?.name || USERNAME,
+                                    "email": postData.guest?.email || USEREMAIL,
+                                    "contact": postData.guest?.phone_number || USERPHONE
                                 },
                                 "notes": {
                                     "coupon_id"      :   postData.coupon_id,
@@ -470,6 +504,9 @@ $('#payNowBtn').on('click', function() {
                         var el = $(document).find('[name="'+i+'"]');
                         el.after($('<span class="error-msg" style="color: red;">'+error[0]+'</span>'));
                     });
+                    if (err.responseJSON.message) {
+                        toastr.error(err.responseJSON.message);
+                    }
                 }
             }
         });
@@ -602,20 +639,33 @@ $('#payNowBtn').on('click', function() {
 
     renderCart();
 
+    function checkoutEscapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[character]);
+    }
+
     function renderCart() {
         var cartItems = JSON.parse(localStorage.getItem('cartItems')) || [];
         var $container = $('#checkout-cart-container');
+        if ($container.length === 0) {
+            return;
+        }
+
+        $('#checkout-cart-title').text(`Your shopping bag (${cartItems.length} item${cartItems.length === 1 ? '' : 's'})`);
 
         if (cartItems.length === 0) {
             $container.html('<p>Your cart is empty.</p>');
-            $('#subtotal, #delivery, #discount, #total, .total, #yousave, #total-items, #total-bottom, #totalAmountPay').text(currencySymbol+'0');
+            $('.finalAmount').text(`${currencySymbol}0.00`);
             return;
         }
 
         let total = 0;
-        let output = '<ul class="check-product-list">';
-        let totalPriceWithoutDiscount = 0;
-        let totalPrice = 0;
+        let output = '';
         let totalDiscountPrice = 0;
 
         cartItems.forEach(function (item, index) {
@@ -623,46 +673,54 @@ $('#payNowBtn').on('click', function() {
             let itemTotal = item.sellingPrice * item.quantity;
             total += itemTotal;
             totalDiscountPrice += (item.originalPrice-item.price)* item.quantity;
+            const productId = Number(item.productId) || 0;
+            const combinationId = Number(item.variantCombinationId) || 0;
+            const stockMaximum = Number(item.max_selling_units) || 0;
+            const userMaximum = Number(item.user_max_selling_units) || 0;
             const variants = Object.entries(item.selectedVariants || {})
-                .map(([name, value]) => `<div class="cart_left_product_size">${name}: ${value}</div>`)
+                .map(([name, value]) => `<div class="cart_left_product_size">${checkoutEscapeHtml(name)}: ${checkoutEscapeHtml(value)}</div>`)
                 .join('');
+            const quantity = Math.max(1, Number(item.quantity) || 1);
+            const unavailableMessage = item.unavailable
+                ? '<div class="text-danger">This option is currently unavailable.</div>'
+                : '';
 
-            output += `
-            
-             <div class="cart_item_item_list">
-                                    <div class="cart_product_img">
-                                        <img src="${item.image}" alt="${item.name}">
-                                    </div>
-                                    
-                                    <div class="cart_product_detail">
-                                        <div class="cart_left_product_title">${item.name}</div>
-                                        ${variants}
-                                        <div class="discount_total_price">${sellingPrice}</div>
-                                        <div class="cart_left_product_size">Quantity: ${item.quantity}</div>
-                                    </div>
-                                </div>
-            `;
-            totalPrice += item.price;
-            totalPriceWithoutDiscount += item.originalPrice;
+            output += `<div class="mini_cart_checkout_right_box">
+                <div class="mini_cart_checkout_right_box_img">
+                    <img src="${checkoutEscapeHtml(item.image)}" alt="${checkoutEscapeHtml(item.name)}" class="product_item_image">
+                </div>
+                <div class="mini_cart_checkout_right_box_inf">
+                    <p class="pro_txt_info">${checkoutEscapeHtml(item.name)}</p>
+                    ${variants}
+                    ${unavailableMessage}
+                    <div class="pro_information_price">
+                        <span class="prodcut_information_price_current">${checkoutEscapeHtml(sellingPrice)}
+                            <span class="txt_comment">MRP (incl. of all taxes)</span>
+                        </span>
+                    </div>
+                    <div class="checkout-quantity">
+                        <span>Quantity</span>
+                        <div class="checkout-quantity-control" data-product-id="${productId}" data-combination-id="${combinationId}">
+                            <button type="button" class="checkout-quantity-decrement" aria-label="Decrease quantity">−</button>
+                            <input type="number" class="checkout-quantity-input" value="${quantity}" min="1" max="${Math.max(1, stockMaximum)}" data-user-max="${userMaximum}" data-stock-max="${stockMaximum}" aria-label="Quantity for ${checkoutEscapeHtml(item.name)}">
+                            <button type="button" class="checkout-quantity-increment" aria-label="Increase quantity">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
         });
-        output += '</ul>';
         $container.html(output);
 
-        // Update Summary
         const delivery = 0;
-        const discount = totalPriceWithoutDiscount-totalPrice;
-        //const finalTotal = total + delivery - discount;
         const finalTotal = total + delivery;
 
-        $('#subtotal').text(`${currencySymbol+total.toLocaleString()}`);
+        $('#subTotal').text(`${currencySymbol+total.toLocaleString()}`);
+        $('#couponDiscount').text(`-${currencySymbol+(Number(localStorage.getItem('coupon_discount')) || 0).toFixed(2)}`);
         $('#delivery').text(`${currencySymbol+delivery.toLocaleString()}`);
-        $('#discount').text(`-${currencySymbol+(Number(totalDiscountPrice) || 0).toLocaleString()}`);
-        $('.total').text(`${currencySymbol+finalTotal.toLocaleString()}`);
-        $('.subTotal').text(`${currencySymbol+finalTotal.toLocaleString()}`);
-        $('#totalAmountPay').text(`${currencySymbol+finalTotal.toLocaleString()}`);
-        $('#yousave').text(`-${currencySymbol+(Number(totalDiscountPrice) || 0).toLocaleString()}`);
-        $('#total-items').text(cartItems.length);
+        $('.totalSaveAmount').text(`-${currencySymbol+(Number(totalDiscountPrice) || 0).toLocaleString()}`);
+        $('.finalAmount').text(`${currencySymbol+finalTotal.toLocaleString()}`);
     }
+    window.renderCheckoutCart = renderCart;
 
     async function updateCheckoutQuantity(control, requestedQuantity, showLimitMessage = true) {
         const productId = Number(control.data('product-id'));

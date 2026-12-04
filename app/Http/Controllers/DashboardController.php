@@ -6,6 +6,7 @@ use App\Models\Wishlist;
 use App\Models\recentlyViewed;
 use App\Models\UserAddress;
 use App\Models\Country;
+use Exception;
 use Auth;
 use Illuminate\Http\Request;
 use App\Models\Order;
@@ -13,6 +14,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Models\WalletHistory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 
 class DashboardController extends Controller
@@ -67,8 +69,12 @@ class DashboardController extends Controller
      */
     public function addRemoveWishlist(Request $request)
     {
+        $validated = $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+        ]);
+
         $user = Auth::user();
-        $productId = $request->product_id;
+        $productId = $validated['product_id'];
         $wishlist = Wishlist::where('user_id', $user->id)
             ->where('product_id', $productId)
             ->first();
@@ -112,8 +118,7 @@ class DashboardController extends Controller
         try {
             $active_orders = OrderItem::whereNotIn('order_items.status', ['delivered', 'cancelled', 'returned'])
                                 ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
-                                ->leftJoin('product_variant_combinations', 'product_variant_combinations.id', '=', 'order_items.product_id')
-                                ->leftJoin('products', 'product_variant_combinations.product_id', '=', 'products.id')
+                                ->leftJoin('products', 'products.id', '=', 'order_items.product_id')
                                 ->leftJoin('user_addresses as ua', 'ua.id', '=', 'orders.shipping_address_id')
                                 ->leftJoin('countries', 'countries.id', '=', 'ua.country_id')
                                 ->leftJoin('states', 'states.id', '=', 'ua.state_id')
@@ -173,8 +178,7 @@ class DashboardController extends Controller
 
             $delivered_orders = OrderItem::where('order_items.status', 'delivered')
                                     ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
-                                    ->leftJoin('product_variant_combinations', 'product_variant_combinations.id', '=', 'order_items.product_id')
-                                    ->leftJoin('products', 'product_variant_combinations.product_id', '=', 'products.id')
+                                    ->leftJoin('products', 'products.id', '=', 'order_items.product_id')
                                     ->leftJoin('user_addresses as ua', 'ua.id', '=', 'orders.shipping_address_id')
                                     ->leftJoin('countries', 'countries.id', '=', 'ua.country_id')
                                     ->leftJoin('states', 'states.id', '=', 'ua.state_id')
@@ -233,8 +237,7 @@ class DashboardController extends Controller
 
             $cancelled_orders = OrderItem::where('order_items.status', 'cancelled')
                                     ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
-                                    ->leftJoin('product_variant_combinations', 'product_variant_combinations.id', '=', 'order_items.product_id')
-                                    ->leftJoin('products', 'product_variant_combinations.product_id', '=', 'products.id')
+                                    ->leftJoin('products', 'products.id', '=', 'order_items.product_id')
                                     ->leftJoin('user_addresses as ua', 'ua.id', '=', 'orders.shipping_address_id')
                                     ->leftJoin('countries', 'countries.id', '=', 'ua.country_id')
                                     ->leftJoin('states', 'states.id', '=', 'ua.state_id')

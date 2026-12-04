@@ -544,7 +544,6 @@
   <script src="{{ asset('assets/front/js/toastr.min.js') }}"></script>
   <script src="{{ asset('assets/front/js/custom.js') }}"></script>
   <script src="{{ asset('assets/front/js/cart.js') }}?v={{ filemtime(public_path('assets/front/js/cart.js')) }}"></script>
-  <script src="{{ asset('assets/front/js/wishlist.js') }}"></script>
   <script src="{{ asset('assets/front/js/home_script.js') }}"></script>
     <!-- <script>
     jQuery(document).on('ready', function () {

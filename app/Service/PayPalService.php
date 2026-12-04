@@ -84,8 +84,8 @@ class PayPalService
                 ]
             ],
             'application_context' => [
-                'return_url' => env('APP_URL').'front/payment-success',
-                'cancel_url' => env('APP_URL').'front/payment-cancel',                
+                'return_url' => route('checkout.payment-success'),
+                'cancel_url' => route('checkout.payment-cancel'),
             ]
         ];
 

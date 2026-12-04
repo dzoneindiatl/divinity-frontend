@@ -319,7 +319,11 @@ class HomeController extends Controller
         }
         // dd($query->toRawSql());
         $products = $query->paginate(12);
-        
+
+        if (Auth::check()) {
+            $wishlistData = Wishlist::where('user_id', Auth::id())->pluck('product_id')->toArray();
+        }
+
         if ($request->ajax()) {
             $selectedCurrency = getUserCurrency('currency');
             $currencySymbol = getUserCurrency('symbol');
@@ -328,11 +332,6 @@ class HomeController extends Controller
             return response()->json([
                 'products' => view('products.list', compact('products', 'selectedCurrency', 'currencySymbol', 'currencyAmount', 'variants', 'wishlistData'))->render(),
             ]);
-        }
-
-        if(Auth::check()) {
-            $userId = Auth::user()->id;
-            $wishlistData = Wishlist::where('user_id', $userId)->pluck('product_id')->toArray();
         }
 
         $prices = Product::active()->selectRaw('MIN(selling_price) AS min_price, MAX(selling_price) AS max_price')->first();
@@ -605,6 +604,9 @@ class HomeController extends Controller
         $results = $DB->offset($offset)->limit($limit)->get();
 
         $variants = Variant::where("is_active", 1)->where("is_deleted", 0)->get();
+        if (Auth::check()) {
+            $isWishlisteddata = Wishlist::where('user_id', Auth::id())->pluck('product_id')->toArray();
+        }
 
 
         // First page full response
@@ -683,6 +685,10 @@ class HomeController extends Controller
     public function priceRange(Request $request ,$pricerange)
     {
         $wishlistData = [];
+        if (Auth::check()) {
+            $wishlistData = Wishlist::where('user_id', Auth::id())->pluck('product_id')->toArray();
+        }
+
         $query = Product::with(['product_main_images', 'getProductVariantValue'])->active();
         
         // Filter: Price Ranges

@@ -5,7 +5,10 @@ namespace App\Service;
 use App\Mail\SendMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use App\Models\EmailTemplate; 
+use App\Models\User;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 Class MailService 
 {
@@ -122,7 +125,7 @@ Class MailService
         $this->sendMail($email,$subject,$body); 
     }
     
-    public function orderAccepted($order,$productDetail){
+    public function orderAccepted($order, $productDetail, ?User $customer = null){
 
         \Log::info("cart Item =----",[$productDetail]); 
         \Log::info("Order Detail--------",[$order]); 
@@ -149,10 +152,27 @@ Class MailService
                     $orderDetails .= '
                         </tbody>
                     </table>';
-        $data = EmailTemplate::where('name','Order Accepted')->first(); 
-        $userData = Auth::user();
-        $email = Auth::user()->email;
-        $name = Auth::user()->name; 
+        $data = EmailTemplate::where('name','Order Accepted')->first();
+        $userData = $customer ?? Auth::user();
+        if (! $data) {
+            Log::warning('Order confirmation email template is missing.', [
+                'template' => 'Order Accepted',
+                'order_id' => $order->id,
+            ]);
+
+            return;
+        }
+
+        if (! $userData || ! $userData->email) {
+            Log::warning('Order confirmation email has no customer email address.', [
+                'order_id' => $order->id,
+            ]);
+
+            return;
+        }
+
+        $email = $userData->email;
+        $name = $userData->name;
         $subject = $data->subject; 
         $body = $data->body; 
         $body = strtr($body, [
@@ -161,7 +181,15 @@ Class MailService
                 '{ORDER_ID}'      => $order->order_number,
                 '{ORDER_DETAILS}' => $orderDetails,
             ]);
-        $this->sendMail($email,$subject,$body); 
+
+        try {
+            $this->sendMail($email, $subject, $body);
+        } catch (TransportExceptionInterface $exception) {
+            Log::error('Order confirmation email could not be sent.', [
+                'order_id' => $order->id,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
     }
     public function sendMail($email,$subject,$body){
         Mail::to($email)->send(new SendMail($subject,$body)); 

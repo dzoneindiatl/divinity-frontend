@@ -41,7 +41,24 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $authenticated = Auth::attempt(
+            $this->only('email', 'password'),
+            $this->boolean('remember')
+        );
+
+        if ($authenticated) {
+            $user = Auth::user();
+            if (
+                $user
+                && array_key_exists('is_active', $user->getAttributes())
+                && ! (bool) $user->is_active
+            ) {
+                Auth::logout();
+                $authenticated = false;
+            }
+        }
+
+        if (! $authenticated) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
