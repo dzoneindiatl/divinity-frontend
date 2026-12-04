@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24.098" height="24.098" viewBox="0 0 24.098 24.098">
+  <g id="b" transform="translate(-0.05 -0.05)">
+    <g id="c" transform="translate(0.05 0.05)">
+      <line id="Line_140" data-name="Line 140" x2="15.054" y2="15.061" transform="translate(3.758 5.271)" fill="none" stroke="#84272a" stroke-linejoin="round" stroke-width="1"/>
+      <path id="Path_1427" data-name="Path 1427" d="M19.079,18.592A19.187,19.187,0,0,0,23.6,14.036Q16.816,5.045,10.05,9.548" transform="translate(-2.519 -2.025)" fill="none" stroke="#84272a" stroke-linejoin="round" stroke-width="1"/>
+      <path id="Path_1428" data-name="Path 1428" d="M12.87,12.544a3.387,3.387,0,1,1,4.789,4.789" transform="translate(-3.216 -2.89)" fill="none" stroke="#84272a" stroke-linejoin="round" stroke-width="1"/>
+      <g id="Group_14323" data-name="Group 14323" transform="translate(3.005 8.163)">
+        <path id="Path_1429" data-name="Path 1429" d="M7.67,10.89a21.228,21.228,0,0,0-3.63,3.848q6.3,8.449,12.6,5.121" transform="translate(-4.04 -10.89)" fill="none" stroke="#84272a" stroke-linejoin="round" stroke-width="1"/>
+        <path id="Path_1430" data-name="Path 1430" d="M16.427,18.6a3.347,3.347,0,0,1-1.5.346,3.393,3.393,0,0,1-3.035-4.9" transform="translate(-5.892 -11.668)" fill="none" stroke="#84272a" stroke-linejoin="round" stroke-width="1"/>
+      </g>
+      <g id="Group_14324" data-name="Group 14324">
+        <path id="Path_1431" data-name="Path 1431" d="M.05.05v24.1h24.1V.05ZM22.634,22.634H1.571V1.564H22.634Z" transform="translate(-0.05 -0.05)" fill="none"/>
+      </g>
+    </g>
+  </g>
+</svg>
